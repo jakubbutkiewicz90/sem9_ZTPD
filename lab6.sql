@@ -1,0 +1,91 @@
+-- zad 1 A
+
+CREATE TABLE S6_LRS (
+    GEOM SDO_GEOMETRY
+);
+
+-- zad 1 B
+
+INSERT INTO S6_LRS
+SELECT sr.GEOM
+FROM STREETS_AND_RAILROADS sr, MAJOR_CITIES mc
+WHERE mc.CITY_NAME = 'Koszalin'
+  AND SDO_WITHIN_DISTANCE(sr.GEOM, mc.GEOM, 'distance=10 unit=km') = 'TRUE';
+
+-- zad 1 C
+
+SELECT SDO_GEOM.SDO_LENGTH(GEOM, 1, 'unit=km') AS DISTANCE,
+       ST_LINESTRING(GEOM).ST_NUMPOINTS() AS ST_NUMPOINTS
+FROM S6_LRS;
+
+-- zad 1 D
+
+UPDATE S6_LRS
+SET GEOM = SDO_LRS.CONVERT_TO_LRS_GEOM(
+    GEOM,
+    0,
+    SDO_GEOM.SDO_LENGTH(GEOM, 1, 'unit=km')
+);
+
+-- zad 1 E
+
+INSERT INTO USER_SDO_GEOM_METADATA
+VALUES (
+    'S6_LRS',
+    'GEOM',
+    MDSYS.SDO_DIM_ARRAY(
+        MDSYS.SDO_DIM_ELEMENT('X', -180, 180, 1),
+        MDSYS.SDO_DIM_ELEMENT('Y', -90, 90, 1),
+        MDSYS.SDO_DIM_ELEMENT('M', 0, 300, 1)
+    ),
+    8307
+);
+
+-- zad 1 F
+
+CREATE INDEX s6_lrs_idx ON S6_LRS(GEOM)
+INDEXTYPE IS MDSYS.SPATIAL_INDEX;
+
+-- zad 2 A
+
+SELECT SDO_LRS.VALID_MEASURE(GEOM, 500) AS VALID_500
+FROM S6_LRS;
+
+-- zad 2 B
+
+SELECT SDO_LRS.GEOM_SEGMENT_END_PT(GEOM) AS END_PT
+FROM S6_LRS;
+
+-- zad 2 C
+
+SELECT SDO_LRS.LOCATE_PT(GEOM, 150, 0) AS KM150
+FROM S6_LRS;
+
+-- zad 2 D
+
+SELECT SDO_LRS.CLIP_GEOM_SEGMENT(GEOM, 120, 160) AS CLIPPED
+FROM S6_LRS;
+
+-- zad 2 E
+
+SELECT SDO_LRS.GET_NEXT_SHAPE_PT(s6.GEOM, mc.GEOM) AS WJAZD_NA_S6
+FROM S6_LRS s6, MAJOR_CITIES mc
+WHERE mc.CITY_NAME = 'Slupsk';
+
+-- zad 2 F
+
+SELECT SDO_GEOM.SDO_LENGTH(
+           SDO_LRS.OFFSET_GEOM_SEGMENT(
+               s6.GEOM,
+               m.DIMINFO,
+               50,
+               200,
+               50,
+               'unit=m arc_tolerance=1'
+           ),
+           1,
+           'unit=km'
+       ) AS KOSZT
+FROM S6_LRS s6, USER_SDO_GEOM_METADATA m
+WHERE m.TABLE_NAME = 'S6_LRS'
+  AND m.COLUMN_NAME = 'GEOM';
